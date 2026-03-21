@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import re
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import bittensor as bt
@@ -351,7 +351,7 @@ def _build_task_log_payload(
     steps = _build_execution_steps(execution_history)
     steps_success = len([s for s in steps if s.get("success")])
     season, round_in_season = _extract_season_round(validator_round_id)
-    created_at = datetime.now(UTC).isoformat()
+    created_at = datetime.now(timezone.utc).isoformat()
     task_prompt = getattr(task_payload, "prompt", None)
     task_url = getattr(task_payload, "url", None)
     use_case = getattr(task_payload, "use_case", None)

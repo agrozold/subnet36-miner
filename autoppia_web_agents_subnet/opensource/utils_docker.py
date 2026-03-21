@@ -4,7 +4,7 @@ import contextlib
 import os
 import time
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 import docker
 from docker.errors import NotFound
@@ -82,7 +82,7 @@ def _docker_created_epoch(created: str) -> float:
             break
     s = s.split(".", 1)[0]
     try:
-        dt = datetime.strptime(s, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=UTC)
+        dt = datetime.strptime(s, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
         return float(dt.timestamp())
     except Exception:
         return 0.0

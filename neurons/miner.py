@@ -10,6 +10,11 @@ from autoppia_web_agents_subnet.protocol import StartRoundSynapse
 from autoppia_web_agents_subnet.utils.env import _env_str
 from autoppia_web_agents_subnet.utils.logging import ColoredLogger
 
+try:
+    from subnet36_baseline.observability import log_event
+except Exception:  # pragma: no cover - optional for miner-only environments
+    log_event = None
+
 AGENT_NAME = _env_str("AGENT_NAME")
 GITHUB_URL = _env_str("GITHUB_URL")
 AGENT_IMAGE = _env_str("AGENT_IMAGE")
@@ -69,6 +74,14 @@ class Miner(BaseMinerNeuron):
         """
         try:
             validator_hotkey = getattr(synapse.dendrite, "hotkey", None)
+            if log_event is not None:
+                log_event(
+                    "handshake_received",
+                    validator_hotkey=validator_hotkey,
+                    round_id=str(getattr(synapse, "round_id", "")),
+                    version=str(getattr(synapse, "version", "")),
+                    summary=f"validator={validator_hotkey} round={getattr(synapse, 'round_id', '')}",
+                )
 
             # 🔍 DEBUG: Log received synapse details
             ColoredLogger.info("=" * 80, ColoredLogger.CYAN)
@@ -94,6 +107,14 @@ class Miner(BaseMinerNeuron):
                     f"[StartRound] ✅ All required fields are ready to be evaluated: name='{agent_name}', github_url='{github_url}'",
                     ColoredLogger.GREEN,
                 )
+                if log_event is not None:
+                    log_event(
+                        "handshake_response",
+                        summary=f"ready name={agent_name}",
+                        ready=True,
+                        agent_name=agent_name,
+                        github_url=github_url,
+                    )
             else:
                 if not agent_name and not github_url:
                     failure_scope = "name + github_url"
@@ -108,6 +129,15 @@ class Miner(BaseMinerNeuron):
                     f"[StartRound] ❌ Required fields are NOT ready to be evaluated. failed={failure_scope} | reason={'; '.join(required_reasons)}",
                     ColoredLogger.YELLOW,
                 )
+                if log_event is not None:
+                    log_event(
+                        "handshake_response",
+                        summary=f"not_ready failed={failure_scope}",
+                        ready=False,
+                        agent_name=agent_name,
+                        github_url=github_url,
+                        reasons=required_reasons,
+                    )
 
             # 🔍 DEBUG: Set each field individually with error handling
             try:
@@ -148,6 +178,8 @@ class Miner(BaseMinerNeuron):
         except Exception as e:
             ColoredLogger.error(f"[StartRound] ERROR processing synapse: {e}", ColoredLogger.RED)
             bt.logging.error(f"[StartRound] Full error: {e}", exc_info=True)
+            if log_event is not None:
+                log_event("handshake_error", error=str(e))
             raise
 
 

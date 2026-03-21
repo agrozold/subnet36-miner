@@ -189,3 +189,90 @@ This runs tests with coverage and then the Sonar scanner so you get the same qua
 ## 📜 License
 
 _Built with ❤️ by the Autoppia Team_
+
+## Practical Baseline Miner On This Server
+
+This repo now includes a root-level baseline agent API so the same repo can satisfy both parts of Subnet 36:
+
+- `neurons/miner.py`: Bittensor handshake miner that advertises metadata.
+- `main.py`: sandbox-executed HTTP agent with `GET /health` and `POST /act`.
+
+### 1. Fill local miner env
+
+```bash
+cd /root/subnet36-miner
+cp .env.miner-example .env
+```
+
+Set these before any real subnet participation:
+
+- `AGENT_NAME`
+- `GITHUB_URL`
+- `AGENT_IMAGE`
+
+Useful baseline local settings:
+
+- `BASELINE_AGENT_HOST=127.0.0.1`
+- `BASELINE_AGENT_PORT=8092`
+- `BASELINE_STATE_PATH=data/subnet36_baseline_state.json`
+- `BASELINE_LOG_PATH=data/subnet36_baseline_events.jsonl`
+
+### 2. Install the miner/runtime env
+
+```bash
+cd /root/subnet36-miner
+chmod +x scripts/miner/install_dependencies.sh
+./scripts/miner/install_dependencies.sh
+chmod +x scripts/miner/setup.sh
+./scripts/miner/setup.sh
+source miner_env/bin/activate
+```
+
+### 3. Run the local agent API safely
+
+```bash
+cd /root/subnet36-miner
+source miner_env/bin/activate
+uvicorn main:app --host 127.0.0.1 --port 8092
+```
+
+`8092` is the safer default on this host: `8091` is already reserved for the miner axon, and `8000` is commonly occupied by unrelated local services.
+
+Quick checks:
+
+```bash
+curl -sSf http://127.0.0.1:8092/health
+python3 scripts/miner/operator_health.py
+```
+
+### 4. Start the subnet miner
+
+This is the actual Bittensor miner process that answers the round handshake:
+
+```bash
+cd /root/subnet36-miner
+source miner_env/bin/activate
+pm2 start neurons/miner.py \
+  --name "subnet_36_miner" \
+  --interpreter python3.11 \
+  -- \
+  --netuid 36 \
+  --subtensor.network finney \
+  --wallet.name your_coldkey \
+  --wallet.hotkey your_hotkey \
+  --axon.port 8091 \
+  --logging.debug
+```
+
+### 5. What this baseline does
+
+- Preserves the official Subnet 36 handshake architecture.
+- Adds a minimal `/act` web agent that returns one action at a time.
+- Uses a thin OpenClaw-style layer for concise strategy summaries, JSONL event logs, and a small persistent state file.
+- Records recent task patterns, failures, and successful action strategies in `data/`.
+
+### 6. Current limitations
+
+- This baseline is heuristic-first. It does not yet use a stronger browser or LLM policy, so it is mainly for getting on-subnet quickly and iterating from a working foundation.
+- Real validator scoring still depends on your `GITHUB_URL` pointing to a public commit the validator can clone and execute.
+- Mainnet participation still requires a registered hotkey and sufficient stake according to Subnet 36 rules.
