@@ -31,6 +31,35 @@ from autoppia_web_agents_subnet.base.utils.config import add_args, check_config,
 from autoppia_web_agents_subnet.base.utils.misc import _get_current_block_serialized, ttl_get_block
 from autoppia_web_agents_subnet.utils.logging_filter import apply_subnet_module_logging_filters
 
+_KNOWN_AXON_SCAN_PATHS = (
+    "",
+    "..",
+    "_next",
+    "api",
+    "app",
+    "favicon.ico",
+    "mcp",
+    "mcp-sse",
+    "robots.txt",
+    "sitemap.xml",
+    "sse",
+)
+_AXON_SCAN_ERROR_PATTERNS = tuple(
+    re.compile(
+        rf"^UnknownSynapseError#[a-f0-9-]+: Synapse name '{re.escape(path)}' not found\."
+    )
+    for path in _KNOWN_AXON_SCAN_PATHS
+)
+
+
+def _is_benign_axon_scan_error(message: object) -> bool:
+    """Match common public-port scan noise so real axon faults still surface."""
+    try:
+        text = message if isinstance(message, str) else str(message)
+    except Exception:
+        return False
+    return any(pattern.search(text) for pattern in _AXON_SCAN_ERROR_PATTERNS)
+
 
 class BaseNeuron(ABC):
     """
@@ -53,9 +82,9 @@ class BaseNeuron(ABC):
     def config(cls):
         return config(cls)
 
-    subtensor: "bt.subtensor"
-    wallet: "bt.wallet"
-    metagraph: "bt.metagraph"
+    subtensor: "bt.Subtensor"
+    wallet: "bt.Wallet"
+    metagraph: "bt.Metagraph"
     spec_version: int = __spec_version__
 
     @property
@@ -131,6 +160,18 @@ class BaseNeuron(ABC):
                 bt.logging.debug = _filtered_debug
                 bt.logging._dendrite_noise_filter_installed = True
 
+        if getattr(self.config, "logging", None) is None or getattr(self.config.logging, "suppress_axon_scan_noise", True):
+            _orig_error = bt.logging.error
+
+            def _filtered_error(message, *args, **kwargs):
+                if _is_benign_axon_scan_error(message):
+                    return
+                return _orig_error(message, *args, **kwargs)
+
+            if not hasattr(bt.logging, "_axon_scan_noise_filter_installed"):
+                bt.logging.error = _filtered_error
+                bt.logging._axon_scan_noise_filter_installed = True
+
         # If a gpu is required, set the device to cuda:N (e.g. cuda:0)
         self.device = self.config.neuron.device
 
@@ -143,11 +184,11 @@ class BaseNeuron(ABC):
 
         # The wallet holds the cryptographic key pairs for the miner.
 
-        self.wallet = bt.wallet(config=self.config)
+        self.wallet = bt.Wallet(config=self.config)
         while True:
             try:
                 bt.logging.info("Initializing subtensor and metagraph")
-                self.subtensor = bt.subtensor(config=self.config)
+                self.subtensor = bt.Subtensor(config=self.config)
                 self.metagraph = self.subtensor.metagraph(self.config.netuid)
                 break
             except Exception as e:
@@ -193,10 +234,10 @@ class BaseNeuron(ABC):
         Wrapper for synchronizing the state of the network for the given miner or validator.
         """
         with self._sync_lock:
-            # Ensure miner or validator hotkey is still registered on the network.
-            self.check_registered()
-
             try:
+                # Ensure miner or validator hotkey is still registered on the network.
+                self.check_registered()
+
                 if self.should_sync_metagraph():
                     self.last_update = self.block
                     self.resync_metagraph()
@@ -206,6 +247,8 @@ class BaseNeuron(ABC):
 
                 # Always save state.
                 self.save_state()
+            except SystemExit:
+                raise
             except Exception:
                 bt.logging.error(f"Coundn't sync metagraph or set weights: {traceback.format_exc()}")
                 bt.logging.error("If you use public RPC endpoint try to move to local node")

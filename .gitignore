@@ -202,3 +202,4 @@ autoppia_web_agents_subnet/forward_reports/
 *.lock
 *.log
 *.png
+*.restored

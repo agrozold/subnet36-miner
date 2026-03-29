@@ -8,7 +8,7 @@ T = TypeVar("T", bound=Synapse)
 
 
 async def dendrite_with_retries(
-    dendrite: bt.dendrite,
+    dendrite: bt.Dendrite,
     axons: list,
     synapse: T,
     deserialize: bool,

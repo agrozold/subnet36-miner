@@ -1,0 +1,18 @@
+[Unit]
+Description=Subnet36 Bittensor Miner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/subnet36-miner
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/root/subnet36-miner/miner_env/bin/python neurons/miner.py --netuid 36 --subtensor.network finney --wallet.name openclaw --wallet.hotkey miner --axon.port 8091 --logging.debug
+Restart=always
+RestartSec=5
+StandardOutput=append:/root/subnet36-miner/miner.log
+StandardError=append:/root/subnet36-miner/miner.log
+
+[Install]
+WantedBy=multi-user.target

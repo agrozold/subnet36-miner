@@ -108,8 +108,8 @@ def process_weights_for_netuid(
     uids,
     weights: np.ndarray,
     netuid: int,
-    subtensor: "bittensor.subtensor",
-    metagraph: "bittensor.metagraph" = None,
+    subtensor: "bittensor.Subtensor",
+    metagraph: "bittensor.Metagraph" = None,
     exclude_quantile: int = 0,
 ) -> tuple[ndarray[Any, dtype[Any]], ndarray[Any, dtype[floating[Any]]] | ndarray[Any, dtype[complexfloating[Any, Any]]] | Any] | tuple[ndarray[Any, dtype[Any]], ndarray] | tuple[Any, ndarray]:
     # bittensor.logging.debug("process_weights_for_netuid()")

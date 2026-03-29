@@ -98,17 +98,17 @@ def add_miner_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--neuron.name", type=str, default="miner", help="Trials go in neuron.root/(wallet_cold-wallet_hot)/neuron.name.")
 
     # IMPORTANT: default False so AuctionStart/WinSynapse work without vpermit
-    parser.add_argument("--blacklist.force_validator_permit", action="store_true", default=True, help="Force incoming requests to have a validator permit.")
+    parser.add_argument("--blacklist.force_validator_permit", action="store_true", default=False, help="Force incoming requests to have a validator permit.")
     parser.add_argument("--no-blacklist.force_validator_permit", action="store_false", dest="blacklist.force_validator_permit", help="Do NOT force incoming requests to have a validator permit.")
 
-    parser.add_argument("--blacklist.minimum_stake_requirement", type=int, default=10_000, help="Minimum stake required to send requests to miners.")
+    parser.add_argument("--blacklist.minimum_stake_requirement", type=int, default=0, help="Minimum stake required to send requests to miners.")
     parser.add_argument("--blacklist.allow_non_registered", action="store_true", default=False, help="Accept queries from non-registered entities (dangerous).")
 
 
 # ──────────────────────── main entrypoint ───────────────────────── #
 
 
-def config(role: str = "auto") -> bt.config:
+def config(role: str = "auto") -> bt.Config:
     """
     Build and return a bittensor config with explicit, layered arg addition:
       1) Core Bittensor groups
@@ -120,10 +120,10 @@ def config(role: str = "auto") -> bt.config:
     parser = argparse.ArgumentParser(conflict_handler="resolve")
 
     # 1) Core bittensor argument groups
-    bt.wallet.add_args(parser)
-    bt.subtensor.add_args(parser)
+    bt.Wallet.add_args(parser)
+    bt.Subtensor.add_args(parser)
     bt.logging.add_args(parser)
-    bt.axon.add_args(parser)
+    bt.Axon.add_args(parser)
 
     # 2) Shared defaults
     add_shared_args(parser)
@@ -138,7 +138,7 @@ def config(role: str = "auto") -> bt.config:
         add_validator_args(parser)
         add_miner_args(parser)
 
-    return bt.config(parser)
+    return bt.Config(parser)
 
 
 # ─────────────────────────── convenience ─────────────────────────── #

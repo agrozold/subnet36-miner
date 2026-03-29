@@ -7,6 +7,8 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlsplit
 
+import bittensor as bt
+
 from .config import BaselineSettings
 
 STOP_WORDS = {
@@ -346,10 +348,15 @@ def _best_input_action(
         candidates.append((score, element, selector))
 
     if not candidates:
+        bt.logging.debug("[baseline_policy] input candidates=[] selected_score=None")
         return None, "no_fillable_input_found"
 
     candidates.sort(key=lambda item: item[0], reverse=True)
     _score, element, selector = candidates[0]
+    bt.logging.debug(
+        f"[baseline_policy] input candidates={[(score, candidate_selector) for score, _, candidate_selector in candidates[:5]]} "
+        f"selected_score={_score}"
+    )
     value = _value_for_element(element, prompt=prompt, settings=settings)
     action_type = "select" if element.get("tag") == "select" else "input"
     return {
@@ -390,10 +397,15 @@ def _best_click_action(
             candidates.append((score, element))
 
     if not candidates:
+        bt.logging.debug("[baseline_policy] click candidates=[] selected_score=None")
         return None, "no_click_target_found"
 
     candidates.sort(key=lambda item: item[0], reverse=True)
     _score, element = candidates[0]
+    bt.logging.debug(
+        f"[baseline_policy] click candidates={[(score, str(candidate.get('selector') or '')) for score, candidate in candidates[:5]]} "
+        f"selected_score={_score}"
+    )
     return {
         "type": "click",
         "selector": str(element.get("selector")),

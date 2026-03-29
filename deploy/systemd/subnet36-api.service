@@ -1,0 +1,18 @@
+[Unit]
+Description=Subnet36 Baseline API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/subnet36-miner
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/root/subnet36-miner/miner_env/bin/uvicorn main:app --host 127.0.0.1 --port 8092
+Restart=always
+RestartSec=5
+StandardOutput=append:/root/subnet36-miner/api.log
+StandardError=append:/root/subnet36-miner/api.log
+
+[Install]
+WantedBy=multi-user.target
